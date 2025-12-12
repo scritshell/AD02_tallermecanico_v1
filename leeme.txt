@@ -1,0 +1,3 @@
+Repositorio de GitHub del proyecto: https://github.com/scritshell/ad01_tallermecanico_v1/tree/Json
+
+En el Branch Json, el README.md está modificado detallando las dificultades personales que he tenido realizando esta práctica.
