@@ -1,6 +1,6 @@
 [ {
   "tipo" : "Mecanico",
-  "precioMaterial" : 0.0,
+  "precioMaterial" : 24.0,
   "cliente" : {
     "nombre" : "Penelope Perez",
     "dni" : "11111111H",
@@ -13,5 +13,5 @@
   },
   "fechaInicio" : "2025-12-01",
   "fechaFin" : null,
-  "horas" : 0
+  "horas" : 5
 } ]

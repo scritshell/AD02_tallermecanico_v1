@@ -7,11 +7,9 @@ import org.iesalandalus.programacion.tallermecanico.modelo.negocio.ITrabajos;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-// Clases auxiliares para construir objetos (asumo que se implementarán Clientes y Vehiculos de MySQL)
-// Nota: Para obtener el Cliente y Vehiculo de la BD, se llamarían a los métodos buscar() de sus respectivas clases.
 
 public class Trabajos implements ITrabajos {
 
@@ -20,27 +18,28 @@ public class Trabajos implements ITrabajos {
     private static final String USUARIO = "root";
     private static final String CONTRASENA = "1234";
 
-    // Constantes SQL (Asumo que la tabla Trabajos tiene campos para todos los subtipos)
+    // CONSTANTES SQL
+    // Usamos la clave lógica (DNI + Matricula + Fecha) porque el objeto Java Trabajo no tiene ID.
+
     private static final String INSERT = "INSERT INTO trabajos (dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo) VALUES (?, ?, ?, ?, ?, ?, ?)";
-    private static final String FIND = "SELECT id, dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo FROM trabajos WHERE id = ?";
-    private static final String DELETE = "DELETE FROM trabajos WHERE id = ?";
+    private static final String FIND_BY_KEY = "SELECT id, dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo FROM trabajos WHERE dniCliente = ? AND matriculaVehiculo = ? AND fechaInicio = ?";
+    private static final String DELETE = "DELETE FROM trabajos WHERE dniCliente = ? AND matriculaVehiculo = ? AND fechaInicio = ?";
     private static final String GET_ALL = "SELECT id, dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo FROM trabajos ORDER BY fechaInicio";
     private static final String GET_BY_CLIENTE = "SELECT id, dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo FROM trabajos WHERE dniCliente = ? ORDER BY fechaInicio";
     private static final String GET_BY_VEHICULO = "SELECT id, dniCliente, matriculaVehiculo, fechaInicio, fechaFin, horas, precioMaterial, tipoTrabajo FROM trabajos WHERE matriculaVehiculo = ? ORDER BY fechaInicio";
 
+    // Actualizaciones usando clave compuesta
+    private static final String UPDATE_HORAS = "UPDATE trabajos SET horas = horas + ? WHERE dniCliente = ? AND matriculaVehiculo = ? AND fechaInicio = ?";
+    private static final String UPDATE_MATERIAL = "UPDATE trabajos SET precioMaterial = precioMaterial + ? WHERE dniCliente = ? AND matriculaVehiculo = ? AND fechaInicio = ?";
+    private static final String UPDATE_FECHA_FIN = "UPDATE trabajos SET fechaFin = ? WHERE dniCliente = ? AND matriculaVehiculo = ? AND fechaInicio = ?";
+
     // Atributos
-    private static Trabajos instancia; // Para el patrón Singleton
+    private static Trabajos instancia;
     private Connection conexion;
 
-    // Constructor privado para Singleton
-    private Trabajos() {
-        // Inicialización
-    }
+    // Constructor privado
+    private Trabajos() {}
 
-    /**
-     * Implementa el patrón Singleton devolviendo la única instancia de la clase.
-     * @return la única instancia de Trabajos.
-     */
     public static Trabajos getInstancia() {
         if (instancia == null) {
             instancia = new Trabajos();
@@ -48,9 +47,6 @@ public class Trabajos implements ITrabajos {
         return instancia;
     }
 
-    /**
-     * Establece la conexión con la base de datos MySQL usando JDBC.
-     */
     @Override
     public void comenzar() {
         try {
@@ -61,9 +57,6 @@ public class Trabajos implements ITrabajos {
         }
     }
 
-    /**
-     * Cierra la conexión activa con la base de datos.
-     */
     @Override
     public void terminar() {
         try {
@@ -78,139 +71,274 @@ public class Trabajos implements ITrabajos {
         }
     }
 
-
-     // Devuelve una lista de todos los trabajos de la base de datos.
-
     @Override
     public List<Trabajo> get() {
         List<Trabajo> listaTrabajos = new ArrayList<>();
-        // En una implementación real, se necesitaría un método auxiliar para mapear el ResultSet
-        // a la clase abstracta Trabajo (creando Revision o Mecanico según la columna tipoTrabajo).
-
-        System.err.println("ADVERTENCIA: El método get() para Trabajos requiere mapeo de subtipos desde la BD.");
+        try (Statement stmt = conexion.createStatement();
+             ResultSet rs = stmt.executeQuery(GET_ALL)) {
+            while (rs.next()) {
+                // Se utiliza para sentencias SELECT que recuperan datos a partir de un objeto ResultSet
+                listaTrabajos.add(construirTrabajoDesdeResultSet(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("ERROR: Error al obtener la lista de trabajos: " + e.getMessage());
+        }
         return List.copyOf(listaTrabajos);
     }
 
-    // Métodos get(Cliente) y get(Vehiculo) son similares a get(), filtrando por dniCliente o matriculaVehiculo.
     @Override
     public List<Trabajo> get(Cliente cliente) {
-        System.err.println("ADVERTENCIA: El método get(Cliente) para Trabajos no está completamente implementado.");
-        return new ArrayList<>();
+        List<Trabajo> listaTrabajos = new ArrayList<>();
+        try (PreparedStatement pstmt = conexion.prepareStatement(GET_BY_CLIENTE)) {
+            pstmt.setString(1, cliente.getDni());
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    listaTrabajos.add(construirTrabajoDesdeResultSet(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("ERROR: Error al obtener trabajos por cliente: " + e.getMessage());
+        }
+        return List.copyOf(listaTrabajos);
     }
 
     @Override
     public List<Trabajo> get(Vehiculo vehiculo) {
-        System.err.println("ADVERTENCIA: El método get(Vehiculo) para Trabajos no está completamente implementado.");
-        return new ArrayList<>();
+        List<Trabajo> listaTrabajos = new ArrayList<>();
+        try (PreparedStatement pstmt = conexion.prepareStatement(GET_BY_VEHICULO)) {
+            pstmt.setString(1, vehiculo.matricula());
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    listaTrabajos.add(construirTrabajoDesdeResultSet(rs));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("ERROR: Error al obtener trabajos por vehículo: " + e.getMessage());
+        }
+        return List.copyOf(listaTrabajos);
     }
 
     @Override
     public Map<TipoTrabajo, Integer> getEstadisticasMensuales(LocalDate mes) {
-        System.err.println("ADVERTENCIA: El método getEstadisticasMensuales() para Trabajos no está implementado (requiere lógica SQL compleja).");
-        return Map.of();
+        Map<TipoTrabajo, Integer> estadisticas = new HashMap<>();
+        estadisticas.put(TipoTrabajo.MECANICO, 0);
+        estadisticas.put(TipoTrabajo.REVISION, 0);
+
+        List<Trabajo> todos = get();
+        for (Trabajo t : todos) {
+            if (t.getFechaInicio().getMonth().equals(mes.getMonth()) &&
+                    t.getFechaInicio().getYear() == mes.getYear()) {
+
+                if (t instanceof Mecanico) {
+                    estadisticas.put(TipoTrabajo.MECANICO, estadisticas.get(TipoTrabajo.MECANICO) + 1);
+                } else if (t instanceof Revision) {
+                    estadisticas.put(TipoTrabajo.REVISION, estadisticas.get(TipoTrabajo.REVISION) + 1);
+                }
+            }
+        }
+        return estadisticas;
     }
 
-
-     // Inserta un nuevo trabajo en la base de datos.
-     // Requiere que la BD tenga la columna 'tipoTrabajo' y mapee horas/precioMaterial según el subtipo.
     @Override
     public void insertar(Trabajo trabajo) throws TallerMecanicoExcepcion {
         if (trabajo == null) {
             throw new IllegalArgumentException("No se puede insertar un trabajo nulo.");
         }
 
-        // Asumo que el ID de Trabajo se genera automáticamente en la BD (Autoincremental)
+        if (buscar(trabajo) != null) {
+            throw new TallerMecanicoExcepcion("El trabajo ya existe en la base de datos.");
+        }
 
-        try (PreparedStatement pstmt = conexion.prepareStatement(INSERT, Statement.RETURN_GENERATED_KEYS)) {
-            // Parámetros comunes (1 a 4)
+        try (PreparedStatement pstmt = conexion.prepareStatement(INSERT)) {
+            // El marcador de posición será representado en la sentencia SQL mediante el símbolo ?
             pstmt.setString(1, trabajo.getCliente().getDni());
             pstmt.setString(2, trabajo.getVehiculo().matricula());
-            // [cite_start] // Para DATE se usa setDate(index, java.sql.Date) [cite: 889, 200]
             pstmt.setDate(3, java.sql.Date.valueOf(trabajo.getFechaInicio()));
-            // [cite_start] // Fecha fin puede ser nula. [cite: 132] Usar setNull(index, Types.DATE) o setDate(index, null) si es nulo.
+
             if (trabajo.getFechaFin() != null) {
                 pstmt.setDate(4, java.sql.Date.valueOf(trabajo.getFechaFin()));
             } else {
                 pstmt.setNull(4, java.sql.Types.DATE);
             }
 
-            // Parámetros específicos de subtipos (5, 6, 7)
             if (trabajo instanceof Mecanico mecanico) {
                 pstmt.setInt(5, mecanico.getHoras());
                 pstmt.setFloat(6, mecanico.getPrecioMaterial());
                 pstmt.setString(7, "Mecanico");
             } else if (trabajo instanceof Revision revision) {
-                pstmt.setInt(5, revision.getHoras()); // Siempre 0, pero se mapea
-                pstmt.setFloat(6, 0.0f); // Siempre 0.0, pero se mapea
+                // Ponemos 0 porque las columnas "horas" y "precioMaterial"
+                // no se usan para las Revisiones en este diseño de tabla única.
+                pstmt.setInt(5, 0);
+                pstmt.setFloat(6, 0);
                 pstmt.setString(7, "Revision");
-            } else {
-                throw new TallerMecanicoExcepcion("Tipo de trabajo no reconocido para la base de datos.");
             }
 
-            int filasAfectadas = pstmt.executeUpdate();
-            if (filasAfectadas == 0) {
-                throw new TallerMecanicoExcepcion("ERROR: No se pudo insertar el trabajo.");
-            }
-
-            // Si el ID es autoincremental, se recupera aquí:
-            // try (ResultSet rs = pstmt.getGeneratedKeys()) { /* ... */ }
+            int filas = pstmt.executeUpdate();
+            if (filas == 0) throw new TallerMecanicoExcepcion("No se pudo insertar el trabajo.");
 
         } catch (SQLException e) {
-            System.err.println("ERROR: Error SQL al insertar trabajo: " + e.getMessage());
-            throw new TallerMecanicoExcepcion("Error al insertar trabajo en la base de datos: " + e.getMessage());
+            System.err.println("ERROR SQL insertar: " + e.getMessage());
+            throw new TallerMecanicoExcepcion("Error al insertar trabajo: " + e.getMessage());
         }
     }
 
-     // Añade horas al trabajo. Requiere un UPDATE condicional por tipo.
     @Override
     public Trabajo anadirHoras(Trabajo trabajo, int horas) throws TallerMecanicoExcepcion {
-        System.err.println("ADVERTENCIA: El método anadirHoras() requiere lógica de UPDATE específica por ID y validación de tipo.");
-        return trabajo;
+        if (trabajo == null) throw new IllegalArgumentException("El trabajo no puede ser nulo.");
+        if (!(trabajo instanceof Mecanico)) throw new TallerMecanicoExcepcion("Solo se pueden añadir horas a trabajos mecánicos.");
+
+        if (buscar(trabajo) == null) throw new TallerMecanicoExcepcion("El trabajo no existe en la base de datos.");
+
+        try (PreparedStatement pstmt = conexion.prepareStatement(UPDATE_HORAS)) {
+            pstmt.setInt(1, horas);
+            // Parámetros del WHERE (es una clave compuesta)
+            pstmt.setString(2, trabajo.getCliente().getDni());
+            pstmt.setString(3, trabajo.getVehiculo().matricula());
+            pstmt.setDate(4, java.sql.Date.valueOf(trabajo.getFechaInicio()));
+
+            if (pstmt.executeUpdate() == 0) throw new TallerMecanicoExcepcion("No se pudo actualizar las horas.");
+
+            return buscar(trabajo);
+
+        } catch (SQLException e) {
+            throw new TallerMecanicoExcepcion("Error al añadir horas: " + e.getMessage());
+        }
     }
 
-     // Añade precio material al trabajo. Requiere un UPDATE condicional por tipo.
     @Override
     public Trabajo anadirPrecioMaterial(Trabajo trabajo, float precioMaterial) throws TallerMecanicoExcepcion {
-        System.err.println("ADVERTENCIA: El método anadirPrecioMaterial() requiere lógica de UPDATE específica por ID y validación de tipo.");
-        return trabajo;
+        if (trabajo == null) throw new IllegalArgumentException("El trabajo no puede ser nulo.");
+        if (!(trabajo instanceof Mecanico)) throw new TallerMecanicoExcepcion("Solo se puede añadir material a trabajos mecánicos.");
+
+        if (buscar(trabajo) == null) throw new TallerMecanicoExcepcion("El trabajo no existe en la base de datos.");
+
+        try (PreparedStatement pstmt = conexion.prepareStatement(UPDATE_MATERIAL)) {
+            pstmt.setFloat(1, precioMaterial);
+            // Parámetros del WHERE
+            pstmt.setString(2, trabajo.getCliente().getDni());
+            pstmt.setString(3, trabajo.getVehiculo().matricula());
+            pstmt.setDate(4, java.sql.Date.valueOf(trabajo.getFechaInicio()));
+
+            if (pstmt.executeUpdate() == 0) throw new TallerMecanicoExcepcion("No se pudo actualizar el precio del material.");
+
+            return buscar(trabajo);
+        } catch (SQLException e) {
+            throw new TallerMecanicoExcepcion("Error al añadir precio material: " + e.getMessage());
+        }
     }
 
-     // Cierra el trabajo actualizando la fecha de fin.
     @Override
     public Trabajo cerrar(Trabajo trabajo, LocalDate fechaFin) throws TallerMecanicoExcepcion {
-        System.err.println("ADVERTENCIA: El método cerrar() requiere lógica de UPDATE de fechaFin por ID.");
-        return trabajo;
+        if (trabajo == null) throw new IllegalArgumentException("El trabajo no puede ser nulo.");
+        if (buscar(trabajo) == null) throw new TallerMecanicoExcepcion("El trabajo no existe en la base de datos.");
+
+        try (PreparedStatement pstmt = conexion.prepareStatement(UPDATE_FECHA_FIN)) {
+            pstmt.setDate(1, java.sql.Date.valueOf(fechaFin));
+            // Parámetros del WHERE
+            pstmt.setString(2, trabajo.getCliente().getDni());
+            pstmt.setString(3, trabajo.getVehiculo().matricula());
+            pstmt.setDate(4, java.sql.Date.valueOf(trabajo.getFechaInicio()));
+
+            if (pstmt.executeUpdate() == 0) throw new TallerMecanicoExcepcion("No se pudo cerrar el trabajo.");
+
+            return buscar(trabajo);
+        } catch (SQLException e) {
+            throw new TallerMecanicoExcepcion("Error al cerrar el trabajo: " + e.getMessage());
+        }
     }
 
-     //
-     // Busca un trabajo por su clave (ID de la BD, o combinación de Cliente/Vehiculo/Fecha).
-     // Como la BD usa un ID autoincremental, asumo que 'trabajo' debe contener ese ID.
-     //
     @Override
     public Trabajo buscar(Trabajo trabajo) {
         if (trabajo == null) {
             throw new IllegalArgumentException("No se puede buscar un trabajo nulo.");
         }
-        System.err.println("ADVERTENCIA: El método buscar() para Trabajos requiere mapeo de subtipos y una clave de búsqueda adecuada.");
+
+        try (PreparedStatement pstmt = conexion.prepareStatement(FIND_BY_KEY)) {
+            pstmt.setString(1, trabajo.getCliente().getDni());
+            pstmt.setString(2, trabajo.getVehiculo().matricula());
+            pstmt.setDate(3, java.sql.Date.valueOf(trabajo.getFechaInicio()));
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return construirTrabajoDesdeResultSet(rs);
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("ERROR SQL buscar: " + e.getMessage());
+        }
         return null;
     }
 
-     // Borra un trabajo de la base de datos.
     @Override
     public void borrar(Trabajo trabajo) throws TallerMecanicoExcepcion {
-        if (trabajo == null) {
-            throw new IllegalArgumentException("No se puede borrar un trabajo nulo.");
+        if (trabajo == null) throw new IllegalArgumentException("No se puede borrar un trabajo nulo.");
+
+        if (buscar(trabajo) == null) throw new TallerMecanicoExcepcion("El trabajo a borrar no existe.");
+
+        try (PreparedStatement pstmt = conexion.prepareStatement(DELETE)) {
+            pstmt.setString(1, trabajo.getCliente().getDni());
+            pstmt.setString(2, trabajo.getVehiculo().matricula());
+            pstmt.setDate(3, java.sql.Date.valueOf(trabajo.getFechaInicio()));
+
+            if (pstmt.executeUpdate() == 0) throw new TallerMecanicoExcepcion("No se pudo borrar el trabajo.");
+
+        } catch (SQLException e) {
+            throw new TallerMecanicoExcepcion("Error al borrar trabajo: " + e.getMessage());
+        }
+    }
+
+     // Método auxiliar privado para convertir una fila del ResultSet en un objeto Trabajo.
+    private Trabajo construirTrabajoDesdeResultSet(ResultSet rs) throws SQLException {
+        String dniCliente = rs.getString("dniCliente");
+        String matricula = rs.getString("matriculaVehiculo");
+        LocalDate fechaInicio = rs.getDate("fechaInicio").toLocalDate();
+        Date fechaFinSql = rs.getDate("fechaFin");
+        LocalDate fechaFin = (fechaFinSql != null) ? fechaFinSql.toLocalDate() : null;
+        String tipo = rs.getString("tipoTrabajo");
+        int horas = rs.getInt("horas");
+        float precioMaterial = rs.getFloat("precioMaterial");
+
+        Cliente clienteBusqueda = new Cliente("Dummy", dniCliente, "111111111");
+        Vehiculo vehiculoBusqueda = new Vehiculo("Dummy", "Dummy", matricula);
+
+        // buscar(): Busca un cliente por su identificador
+        Cliente cliente = Clientes.getInstancia().buscar(clienteBusqueda);
+        Vehiculo vehiculo = Vehiculos.getInstancia().buscar(vehiculoBusqueda);
+
+        if (cliente == null || vehiculo == null) {
+            // Si hay inconsistencia, devolvemos null o lanzamos error. Aquí optamos por manejo silencioso para no romper listas
+            return null;
         }
 
-        // En una implementación real, buscaríamos el ID del trabajo en la BD.
-        // Aquí simularemos el borrado usando una clave lógica o el ID si estuviera disponible.
+        Trabajo trabajo;
+        if ("Mecanico".equalsIgnoreCase(tipo)) {
+            Mecanico mecanico = new Mecanico(cliente, vehiculo, fechaInicio);
+                if (horas > 0) {
+                    try {
+                        mecanico.anadirHoras(horas);
+                    } catch (TallerMecanicoExcepcion e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                if (precioMaterial > 0) {
+                    try {
+                        mecanico.anadirPrecioMaterial(precioMaterial);
+                    } catch (TallerMecanicoExcepcion e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+            trabajo = mecanico;
+        } else {
+            trabajo = new Revision(cliente, vehiculo, fechaInicio);
+        }
 
-        System.err.println("ADVERTENCIA: El método borrar() para Trabajos requiere un ID o clave única para la sentencia DELETE.");
-
-        // Solo para cumplir con la estructura del método, se omite el código JDBC hasta tener la clave.
-        // try (PreparedStatement pstmt = conexion.prepareStatement(DELETE)) {
-        //     pstmt.setInt(1, trabajo.getId()); // Asumiendo que Trabajo tiene un ID
-        //     pstmt.executeUpdate();
-        // } catch (SQLException e) { /* ... */ }
+        if (fechaFin != null) {
+            try {
+                trabajo.cerrar(fechaFin);
+            } catch (TallerMecanicoExcepcion e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return trabajo;
     }
 }

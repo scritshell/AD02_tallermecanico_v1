@@ -7,7 +7,6 @@ import org.iesalandalus.programacion.tallermecanico.modelo.FabricaModelo;
 import org.iesalandalus.programacion.tallermecanico.modelo.negocio.FabricaFuenteDatos;
 import org.iesalandalus.programacion.tallermecanico.vista.FabricaVista;
 
-
 public class Main {
     public static void main(String[] args) {
         Pair<FabricaVista, FabricaFuenteDatos> fabricas = procesarArgumentos(args);
@@ -17,7 +16,8 @@ public class Main {
 
     private static Pair<FabricaVista, FabricaFuenteDatos> procesarArgumentos(String[] args) {
         FabricaVista fabricaVista = FabricaVista.VENTANAS;
-        FabricaFuenteDatos fabricaFuenteDatos = FabricaFuenteDatos.FICHEROS_JSON; // Usamos JSON
+        FabricaFuenteDatos fabricaFuenteDatos = FabricaFuenteDatos.FICHEROS_JSON;
+
         for (String argumento : args) {
             if (argumento.equalsIgnoreCase("-vventanas")) {
                 fabricaVista = FabricaVista.VENTANAS;
@@ -26,7 +26,9 @@ public class Main {
             } else if (argumento.equalsIgnoreCase("-fdficherosxml")) {
                 fabricaFuenteDatos = FabricaFuenteDatos.FICHEROS_XML;
             } else if (argumento.equalsIgnoreCase("-fdficherosjson")) {
-                fabricaFuenteDatos = FabricaFuenteDatos.FICHEROS_JSON; // Opcion para el JSON
+                fabricaFuenteDatos = FabricaFuenteDatos.FICHEROS_JSON;
+            } else if (argumento.equalsIgnoreCase("-fdmysql")) { // Añadido el SQL
+                fabricaFuenteDatos = FabricaFuenteDatos.MYSQL;
             }
         }
         return new Pair<>(fabricaVista, fabricaFuenteDatos);

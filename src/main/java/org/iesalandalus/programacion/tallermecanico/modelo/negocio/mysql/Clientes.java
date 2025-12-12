@@ -120,12 +120,12 @@ public class Clientes implements IClientes {
         }
 
         try (PreparedStatement pstmt = conexion.prepareStatement(INSERT)) {
-            // [cite_start] // El índice de los parámetros comienza en 1 [cite: 185, 857]
+            // El índice de los parámetros comienza en 1
             pstmt.setString(1, cliente.getDni());
             pstmt.setString(2, cliente.getNombre());
             pstmt.setString(3, cliente.getTelefono());
 
-            int filasAfectadas = pstmt.executeUpdate(); // [cite_start]// Para INSERT, UPDATE, DELETE [cite: 104]
+            int filasAfectadas = pstmt.executeUpdate(); // Para INSERT, UPDATE, DELETE
             if (filasAfectadas == 0) {
                 throw new TallerMecanicoExcepcion("ERROR: No se pudo insertar el cliente.");
             }

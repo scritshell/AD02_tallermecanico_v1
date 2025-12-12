@@ -4,24 +4,22 @@ import org.iesalandalus.programacion.tallermecanico.modelo.negocio.IClientes;
 import org.iesalandalus.programacion.tallermecanico.modelo.negocio.IFuenteDatos;
 import org.iesalandalus.programacion.tallermecanico.modelo.negocio.ITrabajos;
 import org.iesalandalus.programacion.tallermecanico.modelo.negocio.IVehiculos;
-import org.iesalandalus.programacion.tallermecanico.modelo.negocio.ficheros.json.Clientes;
-import org.iesalandalus.programacion.tallermecanico.modelo.negocio.ficheros.json.Trabajos;
-import org.iesalandalus.programacion.tallermecanico.modelo.negocio.ficheros.json.Vehiculos;
+
 
 public class FuenteDatosMySQL implements IFuenteDatos {
 
     @Override
     public IClientes crearClientes() {
-        return Clientes.getInstancia();
+        return Clientes.getInstancia(); // Devuelve la versión MySQL
     }
 
     @Override
     public IVehiculos crearVehiculos() {
-        return Vehiculos.getInstancia();
+        return Vehiculos.getInstancia(); // Devuelve la versión MySQL
     }
 
     @Override
     public ITrabajos crearTrabajos() {
-        return Trabajos.getInstancia();
+        return Trabajos.getInstancia(); // Devuelve la versión MySQL
     }
 }
