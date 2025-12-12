@@ -78,12 +78,9 @@ public class Trabajos implements ITrabajos {
         }
     }
 
-    /**
-     * Devuelve una lista de todos los trabajos de la base de datos.
-     * NOTA: Este método requiere la lógica de reconstrucción del objeto abstracto Trabajo,
-     * determinando si es Mecanico o Revision a partir del campo 'tipoTrabajo' de la BD.
-     * @return lista de todos los Trabajos.
-     */
+
+     // Devuelve una lista de todos los trabajos de la base de datos.
+
     @Override
     public List<Trabajo> get() {
         List<Trabajo> listaTrabajos = new ArrayList<>();
@@ -114,12 +111,8 @@ public class Trabajos implements ITrabajos {
     }
 
 
-    /**
-     * Inserta un nuevo trabajo en la base de datos.
-     * NOTA: Requiere que la BD tenga la columna 'tipoTrabajo' y mapee horas/precioMaterial según el subtipo.
-     * @param trabajo el trabajo a insertar.
-     * @throws TallerMecanicoExcepcion si el trabajo ya existe o hay un error de SQL.
-     */
+     // Inserta un nuevo trabajo en la base de datos.
+     // Requiere que la BD tenga la columna 'tipoTrabajo' y mapee horas/precioMaterial según el subtipo.
     @Override
     public void insertar(Trabajo trabajo) throws TallerMecanicoExcepcion {
         if (trabajo == null) {
@@ -198,10 +191,6 @@ public class Trabajos implements ITrabajos {
         if (trabajo == null) {
             throw new IllegalArgumentException("No se puede buscar un trabajo nulo.");
         }
-
-        // Asumo que 'trabajo' tiene un ID de la BD o una forma de obtener la clave única (e.g. su fecha y cliente/vehiculo)
-        // Usaremos la combinación Cliente+Vehiculo+FechaInicio como clave de búsqueda si no hay ID.
-
         System.err.println("ADVERTENCIA: El método buscar() para Trabajos requiere mapeo de subtipos y una clave de búsqueda adecuada.");
         return null;
     }

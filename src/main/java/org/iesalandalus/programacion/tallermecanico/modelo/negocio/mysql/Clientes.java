@@ -107,11 +107,8 @@ public class Clientes implements IClientes {
         return List.copyOf(listaClientes);
     }
 
-    /**
-     * Inserta un nuevo cliente en la base de datos.
-     * @param cliente el cliente a insertar.
-     * @throws TallerMecanicoExcepcion si el cliente ya existe o si hay un error de SQL.
-     */
+
+     // Inserta un nuevo cliente en la base de datos.
     @Override
     public void insertar(Cliente cliente) throws TallerMecanicoExcepcion {
         if (cliente == null) {
